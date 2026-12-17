@@ -156,7 +156,8 @@ internal static class SeafarerHookEntryPatch
             PlayMakerFSM? fsmComp = hero.crestAttacksFSM;
             string? state = fsmComp?.Fsm?.ActiveStateName;
 
-            // rend_gout bursts track their enemy (spawn offset preserved).
+            // rend_gout enemy-tracking disabled (vanilla spawn stands).
+            /*
             for (int i = _rendFollowers.Count - 1; i >= 0; i--)
             {
                 RendFollower follower = _rendFollowers[i];
@@ -168,6 +169,7 @@ internal static class SeafarerHookEntryPatch
 
                 follower.Instance.transform.position = follower.Target.position + follower.Offset;
             }
+            */
 
             // Latch direction pressed after the first hit (hook flow:
             // setups/rush/prep), so tapping a direction during the approach or
@@ -225,6 +227,7 @@ internal static class SeafarerHookEntryPatch
                 _entrySnapshotTaken = false;
                 _tearMotionAngle = null;
                 RestoreDamagerDirs();
+                _origDamagerPoss.Clear();
 
                 foreach (FsmStateAction action in _frozenListenActions)
                 {
@@ -547,6 +550,7 @@ internal static class SeafarerHookEntryPatch
             if (!verticalHeld && !horizontalHeld)
             {
                 RestoreDamagerDirs();
+                _origDamagerPoss.Clear();
                 RestoreEntryTearState(hero);
                 return;
             }
@@ -575,7 +579,7 @@ internal static class SeafarerHookEntryPatch
                     _tearVelYVar.Value = -35f;
                 }
 
-                _tearMotionAngle = 270f;
+                // _tearMotionAngle = 270f;
                 SetKnockbackOpposite(_heavyDamagerVar?.Value, 270f);
                 SetDamagerRotation(_heavyCrtVar?.Value, 90f * heroScaleSign);
                 SetDamagerOffset(_heavyCrtVar?.Value, 0.75f * offsetDirSign, heroScaleSign, heroScaleSign < 0f ? -1.5f : 0f);
@@ -606,7 +610,7 @@ internal static class SeafarerHookEntryPatch
                     _tearVelYVar.Value = 35f;
                 }
 
-                _tearMotionAngle = 90f;
+                // _tearMotionAngle = 90f;
                 SetKnockbackOpposite(_heavyDamagerVar?.Value, 90f);
                 SetDamagerRotation(_heavyCrtVar?.Value, -90f * heroScaleSign);
                 SetDamagerOffset(_heavyCrtVar?.Value, 0.75f * offsetDirSign, heroScaleSign, heroScaleSign < 0f ? -1.5f : 0f);
@@ -626,11 +630,6 @@ internal static class SeafarerHookEntryPatch
                 if (_slashTearCrtVar != null && _slashTearDamager != null && _slashTearCrtVar.Value != _slashTearDamager)
                 {
                     _slashTearCrtVar.Value = _slashTearDamager;
-                }
-
-                if (_isAltVar != null)
-                {
-                    _isAltVar.Value = false;
                 }
 
                 if (_tearVelYVar != null)
@@ -654,7 +653,7 @@ internal static class SeafarerHookEntryPatch
                     _tearVelXVar.Value = desiredWorldSign * scaleSign * 35f;
                 }
 
-                _tearMotionAngle = null;
+                // _tearMotionAngle = null;
                 float recoilAngle = rightHeld ? 180f : 0f;
                 SetKnockbackOpposite(_slashTearCrtVar?.Value, recoilAngle);
             }
@@ -1176,6 +1175,8 @@ internal static class SeafarerHookEntryPatch
 
         public static void OnRendGoutSpawned(GameObject? prefab, GameObject? result)
         {
+            // rend_gout particle modifications disabled (vanilla spawn stands).
+            /*
             try
             {
                 if (prefab == null || result == null || prefab.name != "rend_gout")
@@ -1266,6 +1267,7 @@ internal static class SeafarerHookEntryPatch
             {
                 // Diagnostic only.
             }
+            */
         }
 
         private static Transform? FindBlastChild(GameObject root)
