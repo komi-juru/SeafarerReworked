@@ -196,7 +196,7 @@ dotnet build SeafarerReworked\SeafarerReworked.csproj -c Release
 ```
 
 - 기존 FlintTweaks와 같은 방식: 빌드 시 게임 플러그인 폴더(`BepInEx/plugins/Seafarer Reworked/`)에
-  DLL+PDB 복사, `SeafarerReworked/release/Seafarer Reworked-0.1.0.zip` 패키징.
+  DLL+PDB 복사, `SeafarerReworked/release/Seafarer Reworked-0.2.0.zip` 패키징.
   (플러그인 폴더·zip 이름은 AssemblyTitle 기준이라 공백 포함. DLL 파일명은 `SeafarerReworked.dll`)
 - 설정 파일: `BepInEx/config/silksong.seafarerreworked.cfg` (첫 실행 시 생성, 기본값 전부 바닐라).
 - 티어를 처음 한 번 쓰면 `LogOutput.log`에 `[Seafarer Reworked] INVUL_TIME_SEAFARER_TEAR` 실측값이 찍힌다.

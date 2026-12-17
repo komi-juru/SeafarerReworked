@@ -44,110 +44,140 @@ internal static class SeafarerSlashReachPatch
     [HarmonyPatch(typeof(HeroController), "SetConfigGroup")]
     private static void Postfix(HeroController __instance)
     {
-        float mult = SeafarerReworkedPlugin.HookReachMultiplier?.Value ?? 1f;
-        string crestId;
-        try
-        {
-            crestId = PlayerData.instance?.CurrentCrestID ?? "<null>";
-        }
-        catch
-        {
-            return;
-        }
+        Helpers.ApplyIfEquipped(__instance, forceCheck: false);
+    }
 
-        bool isSeafarer = SeafarerUtil.IsAnySeafarerEquipped;
-        if (!isSeafarer)
+    internal static class Helpers
+    {
+        public static void ApplyIfEquipped(HeroController hero, bool forceCheck)
         {
+            float mult = SeafarerReworkedPlugin.HookReachMultiplier?.Value ?? 1f;
+            string crestId;
+            try
+            {
+                crestId = PlayerData.instance?.CurrentCrestID ?? "<null>";
+            }
+            catch
+            {
+                return;
+            }
+
+            if (!SeafarerUtil.IsAnySeafarerEquipped)
+            {
+                _appliedCrestId = crestId;
+                _appliedHero = hero;
+                return;
+            }
+
+            // SetConfigGroup also runs on every plain attack (via UpdateConfig);
+            // only re-apply when the crest, hero, or multiplier actually changed.
+            if (!forceCheck
+                && _appliedCrestId == crestId && _appliedHero == hero
+                && Math.Abs(_appliedMultiplier - mult) < 0.0001f && _seafarerRoot != null)
+            {
+                return;
+            }
+
+            if (_appliedHero != hero)
+            {
+                PruneDestroyedPristines();
+            }
+
             _appliedCrestId = crestId;
-            _appliedHero = __instance;
-            return;
+            _appliedHero = hero;
+            _appliedMultiplier = mult;
+            Apply(hero, mult);
         }
 
-        // SetConfigGroup also runs on every plain attack (via UpdateConfig);
-        // only re-apply when the crest or the multiplier actually changed.
-        if (_appliedCrestId == crestId && _appliedHero == __instance
-            && Math.Abs(_appliedMultiplier - mult) < 0.0001f && _seafarerRoot != null)
+        public static Transform? FindSeafarerRoot(HeroController hero)
         {
-            return;
-        }
-
-        _appliedCrestId = crestId;
-        _appliedHero = __instance;
-        _appliedMultiplier = mult;
-        Apply(__instance, mult);
-    }
-
-    internal static Transform? FindSeafarerRoot(HeroController hero)
-    {
-        if (_seafarerRoot != null && _appliedHero == hero)
-        {
-            return _seafarerRoot;
-        }
-
-        foreach (Transform t in hero.GetComponentsInChildren<Transform>(true))
-        {
-            if (t.name == "Seafarer" && t.parent != null && t.parent.name == "Attacks")
+            if (_seafarerRoot != null && _seafarerRoot.IsChildOf(hero.transform))
             {
-                _seafarerRoot = t;
-                return t;
-            }
-        }
-
-        return null;
-    }
-
-    private static void Apply(HeroController hero, float mult)
-    {
-        Transform? root = FindSeafarerRoot(hero);
-        if (root == null)
-        {
-            SeafarerReworkedPlugin.Log?.LogWarning(
-                "[SeafarerDiag] SlashReach: Attacks/Seafarer root not found under hero; skipped.");
-            return;
-        }
-
-        int scaled = 0;
-        foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
-        {
-            if (!ReachSlashNames.Contains(t.name))
-            {
-                continue;
+                return _seafarerRoot;
             }
 
-            PolygonCollider2D? col = t.GetComponent<PolygonCollider2D>();
-            if (col == null)
+            foreach (Transform t in hero.GetComponentsInChildren<Transform>(true))
             {
-                continue;
-            }
-
-            if (!Pristines.TryGetValue(col, out Vector2[][]? pristine))
-            {
-                pristine = new Vector2[col.pathCount][];
-                for (int p = 0; p < col.pathCount; p++)
+                if (t.name == "Seafarer" && t.parent != null && t.parent.name == "Attacks")
                 {
-                    pristine[p] = col.GetPath(p);
+                    _seafarerRoot = t;
+                    return t;
+                }
+            }
+
+            return null;
+        }
+
+        private static void PruneDestroyedPristines()
+        {
+            var dead = new List<PolygonCollider2D>();
+            foreach (PolygonCollider2D col in Pristines.Keys)
+            {
+                if (col == null)
+                {
+                    dead.Add(col!);
+                }
+            }
+
+            foreach (PolygonCollider2D col in dead)
+            {
+                Pristines.Remove(col);
+            }
+        }
+
+        private static void Apply(HeroController hero, float mult)
+        {
+            Transform? root = FindSeafarerRoot(hero);
+            if (root == null)
+            {
+                SeafarerReworkedPlugin.Log?.LogWarning(
+                    "[SeafarerDiag] SlashReach: Attacks/Seafarer root not found under hero; skipped.");
+                return;
+            }
+
+            int scaled = 0;
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (!ReachSlashNames.Contains(t.name))
+                {
+                    continue;
                 }
 
-                Pristines[col] = pristine;
-            }
-
-            for (int p = 0; p < pristine.Length; p++)
-            {
-                var points = new Vector2[pristine[p].Length];
-                for (int i = 0; i < points.Length; i++)
+                PolygonCollider2D? col = t.GetComponent<PolygonCollider2D>();
+                if (col == null)
                 {
-                    Vector2 v = pristine[p][i];
-                    points[i] = new Vector2(v.x * mult, v.y);
+                    continue;
                 }
 
-                col.SetPath(p, points);
+                if (!Pristines.TryGetValue(col, out Vector2[][]? pristine))
+                {
+                    pristine = new Vector2[col.pathCount][];
+                    for (int p = 0; p < col.pathCount; p++)
+                    {
+                        pristine[p] = col.GetPath(p);
+                    }
+
+                    Pristines[col] = pristine;
+                }
+
+                for (int p = 0; p < pristine.Length; p++)
+                {
+                    var points = new Vector2[pristine[p].Length];
+                    for (int i = 0; i < points.Length; i++)
+                    {
+                        Vector2 v = pristine[p][i];
+                        points[i] = new Vector2(v.x * mult, v.y);
+                    }
+
+                    col.SetPath(p, points);
+                }
+
+                scaled++;
             }
 
-            scaled++;
+            SeafarerReworkedPlugin.Log?.LogInfo(
+                $"[SeafarerDiag] SlashReach applied x{mult} to {scaled} Seafarer slash polygon(s) "
+                + $"(crest={_appliedCrestId})");
         }
-
-        SeafarerReworkedPlugin.Log?.LogInfo(
-            $"[SeafarerDiag] SlashReach applied x{mult} to {scaled} Seafarer slash polygon(s) "
-            + $"(crest={_appliedCrestId})");
     }
 }

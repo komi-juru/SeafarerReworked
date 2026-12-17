@@ -39,8 +39,17 @@ public partial class SeafarerReworkedPlugin : BaseUnityPlugin
             "ReachMultiplier",
             1f,
             new ConfigDescription(
-                "How far your attack reaches. 1.0 = normal, 2.0 = about twice as far. Change it, then re-equip the crest.",
+                "How far your attack reaches. 1.0 = normal, 2.0 = about twice as far.",
                 new AcceptableValueRange<float>(0.5f, 2f)));
+
+        HookReachMultiplier.SettingChanged += (_, _) =>
+        {
+            HeroController? hero = HeroController.SilentInstance;
+            if (hero != null)
+            {
+                SeafarerSlashReachPatch.Helpers.ApplyIfEquipped(hero, forceCheck: true);
+            }
+        };
 
         AttachOnLethal = Config.Bind(
             "Hook",
@@ -53,7 +62,7 @@ public partial class SeafarerReworkedPlugin : BaseUnityPlugin
             HeroController? hero = HeroController.SilentInstance;
             if (hero != null)
             {
-                SeafarerUpDownHookPatch.ApplyForwardLethalAttach(hero);
+                SeafarerUpDownHookPatch.Helpers.ApplyForwardLethalAttach(hero);
             }
         };
 
@@ -70,7 +79,7 @@ public partial class SeafarerReworkedPlugin : BaseUnityPlugin
             HeroController? hero = HeroController.SilentInstance;
             if (hero != null)
             {
-                SeafarerUpDownHookPatch.ApplyAttachTime(hero);
+                SeafarerUpDownHookPatch.Helpers.ApplyAttachTime(hero);
             }
         };
 
